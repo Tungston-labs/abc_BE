@@ -1,5 +1,5 @@
 
- @baseUrl = https://api.aluvabroadband.com/api/auth
+ @baseUrl = https://api.aluvabroadband.com/api/
 #  @baseUrl = http://localhost:8000/api/auth
 
 
@@ -108,8 +108,8 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiY
 }
 
 ### List All ISPs
-GET http://localhost:8000/api/network/isp/
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzY5NTkzMTU2LCJpYXQiOjE3Njk1NzE1NTYsImp0aSI6IjgwZTgyYzdlY2ZkNDRhMjI4ZTA1ZWRhOTE1ZDFjNmUwIiwidXNlcl9pZCI6MX0.oL2CpySHRezTXyJ-qCwzaqBHuiTYCZUitWndESvGjCQ
+GET {{baseUrl}}network/isp/
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzkzODc1MTU4LCJpYXQiOjE3OTM4NTM1NTgsImp0aSI6IjFiZDVhYTMzM2VhMDQ5YzJiOWI0ZDBlM2IzMmU1ZjY1IiwidXNlcl9pZCI6MzB9.LoLkW828tY3_LqKB2PUA5Knb7xmiOK7VNoLYaDuCFfs
 
 ### Retrieve ISP
 GET http://localhost:8000/api/network/isp/1/
@@ -220,3 +220,5 @@ curl -k --location 'https://bb.inygo.in/eapi/api/v1/searchCustomerData' \
   "expiryFrom": "2026-01-01 00:00:00",
   "expiryTill": "2026-12-31 23:59:59"
 }'
+
+
