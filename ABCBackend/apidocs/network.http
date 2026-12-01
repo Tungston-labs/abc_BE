@@ -198,3 +198,25 @@ Content-Type: application/json
   "FromDate": "2026-08-18 00:00:00", 
   "ToDate": "2026-09-23 23:59:59"
 }
+
+
+
+### KINGS Expiry
+POST https://bb.inygo.in/eapi/api/v1/searchCustomerData
+Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJzeXNhZG1pbiIsInVzZXJOYW1lIjoic3lzYWRtaW4iLCJpcEFkZHJlc3MiOiIxNzguMjQ4LjExMi4xNiwxNzguMjQ4LjExOS43NCIsIm9pZCI6Ii0xMTIiLCJpYXQiOjE3OTAxNDM2MDMsImV4cCI6MTk0NzgyMzYwM30.-J2DnLxyDj_SphYmKBLvLh1F0n7bUu-mCXQapX_ZKZtm9jwAAuokckHjECKVsiKBzbS8VBaM_IbyZGTo7LDKjw
+Content-Type: application/json
+
+{
+  "partnerName": "ACE_ACME CABLE TV ABC",
+  "expiryFrom": "2026-05-01 00:00:00",
+  "expiryTill": "2026-12-29 23:59:59"
+}
+
+curl -k --location 'https://bb.inygo.in/eapi/api/v1/searchCustomerData' \
+--header 'Content-Type: application/json' \
+--header 'Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJzeXNhZG1pbiIsInVzZXJOYW1lIjoic3lzYWRtaW4iLCJpcEFkZHJlc3MiOiIxNzguMjQ4LjExMi4xNiwxNzguMjQ4LjExOS43NCIsIm9pZCI6Ii0xMTIiLCJpYXQiOjE3OTE5NTUwNDcsImV4cCI6MTk0OTYzNTA0N30.XlWFFCmQYq9CZ5XRcu8fcpnCW3UKIfYI_58OczK0AYXPtjYREq8OlrB-9lKmMHIyxB-Qy4wPrfYE2qLrLFDR6w' \
+--data '{
+  "partnerName": "ACE_ACME CABLE TV ABC",
+  "expiryFrom": "2026-09-01 00:00:00",
+  "expiryTill": "2026-09-31 23:59:59"
+}'
