@@ -200,16 +200,9 @@ Content-Type: application/json
 }
 
 
-<<<<<<< HEAD
-
-### KINGS Expiry
-POST https://bb.inygo.in/eapi/api/v1/searchCustomerData
-Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJzeXNhZG1pbiIsInVzZXJOYW1lIjoic3lzYWRtaW4iLCJpcEFkZHJlc3MiOiIxNzguMjQ4LjExMi4xNiwxNzguMjQ4LjExOS43NCIsIm9pZCI6Ii0xMTIiLCJpYXQiOjE3OTAxNDM2MDMsImV4cCI6MTk0NzgyMzYwM30.-J2DnLxyDj_SphYmKBLvLh1F0n7bUu-mCXQapX_ZKZtm9jwAAuokckHjECKVsiKBzbS8VBaM_IbyZGTo7LDKjw
-=======
 ###
 POST https://bb.inygo.in/eapi/api/v1/searchCustomerData
 Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJzeXNhZG1pbiIsInVzZXJOYW1lIjoic3lzYWRtaW4iLCJpcEFkZHJlc3MiOiIxNzguMjQ4LjExMi4xNiIsIm9pZCI6Ii0xMTIiLCJpYXQiOjE3ODkxMjYyODMsImV4cCI6MTk0NjgwNjI4M30.fHbvoQEMR8-9vz9dro7zb1xW_3lF3RvmUzGJKL1tfI4jJtRtv-WMhr7JuZ2HAnPkpV3_EsmduhoQvJK5z8lvNQ
->>>>>>> 08b8b8ced37159dbd2462975e7c2817c84bd37f3
 Content-Type: application/json
 
 {
