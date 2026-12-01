@@ -42,12 +42,22 @@ class CustomerListCreateView(TrackCreatedUpdatedUserMixin, generics.ListCreateAP
 
     def get_queryset(self):
         user = self.request.user
+
         if user.is_super_admin:
-            return Customer.objects.all().order_by('-last_updated')
-        if hasattr(user, 'lco_profile'):
+            queryset = Customer.objects.all()
+        elif hasattr(user, 'lco_profile'):
             lco = user.lco_profile
-            return Customer.objects.filter(lco=lco).order_by('-last_updated')
-        return Customer.objects.none()
+            queryset = Customer.objects.filter(lco=lco)
+        else:
+            return Customer.objects.none()
+
+        # ISP-wise filter
+        isp_id = self.request.query_params.get('isp')
+
+        if isp_id:
+            queryset = queryset.filter(isp_id=isp_id)
+
+        return queryset.order_by('-last_updated')
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -833,30 +843,40 @@ from customers.models import Customer
 from lcos.models import LCO
 from network.models import OLT, ISP,Switch
 from tickets.models import Ticket
-
-
+from django.db.models import Count
 class DashboardCountsView(APIView):
-    permission_classes = [IsAuthenticated]  # Optional: Use if auth is required
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
         today = timezone.now().date()
         five_days_from_now = today + timedelta(days=5)
 
+        isp_wise_customers = ISP.objects.annotate(
+            total_customers=Count('customer')
+        ).values(
+            'id',
+            'name',
+            'unique_id',
+            'total_customers'
+        )
+
         data = {
             "total_customers": Customer.objects.count(),
+
             "expired_plan_customers": Customer.objects.filter(
-            expiry_date__range=(today, five_days_from_now)
-        ).order_by('expiry_date').count(),
+                expiry_date__range=(today, five_days_from_now)
+            ).order_by('expiry_date').count(),
+
             "total_lcos": LCO.objects.count(),
             "total_olts": OLT.objects.count(),
             "total_isps": ISP.objects.count(),
-            "total_switches":Switch.objects.count(), 
+            "total_switches": Switch.objects.count(),
             "total_tickets": Ticket.objects.filter(status="open").count(),
 
+            "isp_wise_customers": list(isp_wise_customers),
         }
 
         return Response(data)
-
 
 
 

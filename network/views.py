@@ -296,8 +296,13 @@ class BulkOLTUpload(TrackCreatedUpdatedUserMixin, APIView):
 
 from rest_framework.parsers import MultiPartParser, FormParser
 
+from django.db.models import Count, Q
+from django.db.models import Count
+from rest_framework import generics, filters
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import MultiPartParser, FormParser
+
 class ISPCreateListView(generics.ListCreateAPIView):
-    queryset = ISP.objects.all()
     serializer_class = ISPSerializer
     permission_classes = [IsAuthenticated]
     pagination_class = StandardResultsSetPagination
@@ -305,6 +310,10 @@ class ISPCreateListView(generics.ListCreateAPIView):
     search_fields = ['name']
     parser_classes = (MultiPartParser, FormParser)
 
+    def get_queryset(self):
+        return ISP.objects.annotate(
+            customer_count=Count('customer')
+        ).order_by('-id')
 
 
 class ISPRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
