@@ -1262,15 +1262,13 @@ class SignalBatchAPIView(APIView):
                     else None
                 )
 
+                
                 # ====================================
-                # WAN MAC ADDRESS
+                # WAN MAC ADDRESS / ONU MAC FALLBACK
                 # ====================================
 
                 wan_mac = data.get("wan_mac_address")
                 onu_mac = data.get("mac_address")
-
-                # Prefer WAN MAC.
-                # If WAN MAC is empty, use ONU MAC.
 
                 mac_value = (
                     str(wan_mac).strip()
@@ -1278,6 +1276,7 @@ class SignalBatchAPIView(APIView):
                     else ""
                 )
 
+                # If WAN MAC is empty, use ONU MAC
                 if not mac_value:
                     mac_value = (
                         str(onu_mac).strip()
@@ -1285,7 +1284,10 @@ class SignalBatchAPIView(APIView):
                         else ""
                     )
 
-                customer.mac_id = mac_value or None
+                # Update only when a MAC is available
+                if mac_value:
+                    customer.mac_id = mac_value
+
 
                 # ====================================
                 # VLAN
@@ -1293,11 +1295,9 @@ class SignalBatchAPIView(APIView):
 
                 vlan_id = data.get("vlan_id")
 
-                customer.v_lan = (
-                    str(vlan_id)
-                    if vlan_id is not None
-                    else None
-                )
+                if vlan_id is not None and str(vlan_id).strip():
+                    customer.v_lan = str(vlan_id).strip()
+
 
                 # ====================================
                 # DISTANCE
@@ -1305,11 +1305,9 @@ class SignalBatchAPIView(APIView):
 
                 distance = data.get("distance")
 
-                customer.distance = (
-                    distance
-                    if distance is not None
-                    else None
-                )
+                if distance is not None:
+                    customer.distance = distance
+
 
                 # ====================================
                 # LAST UPDATED

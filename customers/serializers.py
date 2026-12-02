@@ -44,12 +44,11 @@ class ISPDropdownSerializer(serializers.ModelSerializer):
         model = ISP
         fields = ['id', 'name']
 
+
 from rest_framework import serializers
 
 
-class SignalItemSerializer(
-    serializers.Serializer
-):
+class SignalItemSerializer(serializers.Serializer):
 
     serial_number = serializers.CharField()
 
@@ -57,6 +56,25 @@ class SignalItemSerializer(
         required=False,
         allow_null=True,
         allow_blank=True
+    )
+
+    # NEW: WAN MAC
+    wan_mac_address = serializers.CharField(
+        required=False,
+        allow_null=True,
+        allow_blank=True
+    )
+
+    # NEW: VLAN
+    vlan_id = serializers.IntegerField(
+        required=False,
+        allow_null=True
+    )
+
+    # NEW: Distance in meters
+    distance = serializers.FloatField(
+        required=False,
+        allow_null=True
     )
 
     rx_power = serializers.FloatField(
@@ -94,14 +112,10 @@ class SignalItemSerializer(
     )
 
 
-class SignalBatchSerializer(
-    serializers.Serializer
-):
+class SignalBatchSerializer(serializers.Serializer):
 
     batch_id = serializers.CharField()
 
     batch_number = serializers.IntegerField()
 
-    signals = SignalItemSerializer(
-        many=True
-    )
+    signals = SignalItemSerializer(many=True)
