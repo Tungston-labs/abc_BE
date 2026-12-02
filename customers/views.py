@@ -1,4 +1,5 @@
 # customers/views.py
+from signal import signal
 from rest_framework import generics, filters
 from .models import Customer
 from .serializers import CustomerSerializer
@@ -1094,6 +1095,28 @@ from customers.permissions import (
 )
 
 
+
+from django.db import transaction
+from django.utils import timezone
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from customers.models import (
+    Customer,
+    SignalBatch
+)
+
+from customers.serializers import (
+    SignalBatchSerializer
+)
+
+from customers.permissions import (
+    IsSignalServer
+)
+
+
 class SignalBatchAPIView(APIView):
 
     authentication_classes = []
@@ -1102,6 +1125,10 @@ class SignalBatchAPIView(APIView):
     ]
 
     def post(self, request):
+
+        # ============================================
+        # VALIDATE REQUEST
+        # ============================================
 
         serializer = SignalBatchSerializer(
             data=request.data
@@ -1115,48 +1142,7 @@ class SignalBatchAPIView(APIView):
         batch_number = serializer.validated_data["batch_number"]
         signals = serializer.validated_data["signals"]
 
-        # ============================================
-        # DUPLICATE CHECK
-        # ============================================
-
-        existing_batch = SignalBatch.objects.filter(
-            batch_id=batch_id
-        ).first()
-
-        if existing_batch:
-
-            if existing_batch.status == "PROCESSED":
-
-                return Response({
-                    "status": "already_processed",
-                    "batch_id": batch_id
-                }, status=200)
-
-        # ============================================
-        # CREATE BATCH RECORD
-        # ============================================
-
-        if not existing_batch:
-
-            batch = SignalBatch.objects.create(
-                batch_id=batch_id,
-                batch_number=batch_number,
-                record_count=len(signals),
-                status="PROCESSING"
-            )
-
-        else:
-
-            batch = existing_batch
-            batch.status = "PROCESSING"
-            batch.error_message = None
-
-            batch.save(
-                update_fields=[
-                    "status",
-                    "error_message"
-                ]
-            )
+        batch = None
 
         try:
 
@@ -1177,11 +1163,42 @@ class SignalBatchAPIView(APIView):
 
                 customer_map[serial] = item
 
+            incoming_serials = set(customer_map.keys())
+
+            # ========================================
+            # GET OR CREATE BATCH
+            # ========================================
+
+            with transaction.atomic():
+
+                batch, created = SignalBatch.objects.get_or_create(
+                    batch_id=batch_id,
+                    defaults={
+                        "batch_number": batch_number,
+                        "record_count": len(signals),
+                        "status": "PROCESSING"
+                    }
+                )
+
+                if not created:
+
+                    batch.batch_number = batch_number
+                    batch.record_count = len(signals)
+                    batch.status = "PROCESSING"
+                    batch.error_message = None
+
+                    batch.save(
+                        update_fields=[
+                            "batch_number",
+                            "record_count",
+                            "status",
+                            "error_message"
+                        ]
+                    )
+
             # ========================================
             # FIND SERIALS NOT IN DJANGO
             # ========================================
-
-            incoming_serials = set(customer_map.keys())
 
             existing_serials = set(
                 Customer.objects.filter(
@@ -1192,12 +1209,18 @@ class SignalBatchAPIView(APIView):
                 )
             )
 
+            normalized_existing_serials = {
+                str(serial).strip()
+                for serial in existing_serials
+                if serial
+            }
+
             missing_serials = sorted(
-                incoming_serials - set(
-                    str(serial).strip()
-                    for serial in existing_serials
-                    if serial
-                )
+                incoming_serials - normalized_existing_serials
+            )
+
+            print(
+                f"Batch ID: {batch_id}"
             )
 
             print(
@@ -1205,7 +1228,7 @@ class SignalBatchAPIView(APIView):
             )
 
             print(
-                f"Matching customers: {len(existing_serials)}"
+                f"Matching customers: {len(normalized_existing_serials)}"
             )
 
             print(
@@ -1214,17 +1237,17 @@ class SignalBatchAPIView(APIView):
 
             if missing_serials:
 
-                print("⚠️ Serial numbers not found in Django:")
+                print("Serial numbers not found in Django:")
 
                 for serial in missing_serials:
-                    print(f"   ❌ {serial}")
+                    print(f"   {serial}")
 
             # ========================================
             # GET CUSTOMERS
             # ========================================
 
             customers = Customer.objects.filter(
-                ont_number__in=customer_map.keys()
+                ont_number__in=incoming_serials
             )
 
             update_list = []
@@ -1232,106 +1255,91 @@ class SignalBatchAPIView(APIView):
             sync_time = timezone.now()
 
             # ========================================
-            # PREPARE UPDATES
+            # PREPARE CUSTOMER UPDATES
             # ========================================
 
             for customer in customers:
 
-                data = customer_map.get(
-                    str(customer.ont_number).strip()
-                )
+                serial = str(
+                    customer.ont_number
+                ).strip()
+
+                data = customer_map.get(serial)
 
                 if not data:
                     continue
 
+                # ------------------------------------
                 # RX POWER
+                # ------------------------------------
+
                 signal = data.get("rx_power")
 
-                customer.signal = (
-                    str(signal)
-                    if signal is not None
-                    else None
-                )
+                if signal is not None:
+                    customer.signal = str(signal)
 
+                # ------------------------------------
                 # PORT
+                # ------------------------------------
+
                 port = data.get("port")
 
-                customer.port = (
-                    str(port)
-                    if port is not None
-                    else None
-                )
+                if port is not None:
+                    customer.port = str(port)
 
-                
-                # ====================================
-                # WAN MAC ADDRESS / ONU MAC FALLBACK
-                # ====================================
+                # ------------------------------------
+                # WAN MAC / ONU MAC FALLBACK
+                # ------------------------------------
 
                 wan_mac = data.get("wan_mac_address")
                 onu_mac = data.get("mac_address")
 
-                mac_value = (
-                    str(wan_mac).strip()
-                    if wan_mac is not None
-                    else ""
-                )
+                mac_value = ""
 
-                # If WAN MAC is empty, use ONU MAC
-                if not mac_value:
-                    mac_value = (
-                        str(onu_mac).strip()
-                        if onu_mac is not None
-                        else ""
-                    )
+                if wan_mac is not None:
+                    mac_value = str(wan_mac).strip()
 
-                # Update only when a MAC is available
+                if not mac_value and onu_mac is not None:
+                    mac_value = str(onu_mac).strip()
+
                 if mac_value:
                     customer.mac_id = mac_value
 
-
-                # ====================================
+                # ------------------------------------
                 # VLAN
-                # ====================================
+                # ------------------------------------
 
                 vlan_id = data.get("vlan_id")
 
                 if vlan_id is not None and str(vlan_id).strip():
                     customer.v_lan = str(vlan_id).strip()
 
-
-                # ====================================
+                # ------------------------------------
                 # DISTANCE
-                # ====================================
+                # ------------------------------------
 
                 distance = data.get("distance")
 
                 if distance is not None:
                     customer.distance = distance
 
-
-                # ====================================
+                # ------------------------------------
                 # LAST UPDATED
-                # ====================================
+                # ------------------------------------
 
                 customer.last_updated = sync_time
 
                 update_list.append(customer)
 
             # ========================================
-            # DATABASE TRANSACTION
+            # UPDATE CUSTOMERS + MARK BATCH
             # ========================================
 
             with transaction.atomic():
 
-                for i in range(
-                    0,
-                    len(update_list),
-                    1000
-                ):
+                for i in range(0, len(update_list), 1000):
 
-                    chunk = update_list[
-                        i:i + 1000
-                    ]
+                    chunk = update_list[i:i + 1000]
 
                     Customer.objects.bulk_update(
                         chunk,
@@ -1342,12 +1350,9 @@ class SignalBatchAPIView(APIView):
                             "v_lan",
                             "distance",
                             "last_updated"
-                        ]
+                        ],
+                        batch_size=1000
                     )
-
-                # ------------------------------------
-                # MARK BATCH PROCESSED
-                # ------------------------------------
 
                 batch.status = "PROCESSED"
                 batch.processed_at = timezone.now()
@@ -1362,7 +1367,7 @@ class SignalBatchAPIView(APIView):
                 )
 
             # ========================================
-            # SUCCESS
+            # SUCCESS RESPONSE
             # ========================================
 
             return Response({
@@ -1384,14 +1389,25 @@ class SignalBatchAPIView(APIView):
             # FAILURE
             # ========================================
 
-            batch.status = "FAILED"
-            batch.error_message = str(e)
+            if batch:
 
-            batch.save(
-                update_fields=[
-                    "status",
-                    "error_message"
-                ]
+                try:
+
+                    batch.status = "FAILED"
+                    batch.error_message = str(e)
+
+                    batch.save(
+                        update_fields=[
+                            "status",
+                            "error_message"
+                        ]
+                    )
+
+                except Exception:
+                    pass
+
+            print(
+                f"Signal batch processing failed: {str(e)}"
             )
 
             return Response({
@@ -1400,4 +1416,5 @@ class SignalBatchAPIView(APIView):
                 "batch_id": batch_id,
                 "error": str(e)
 
-            }, status=500)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
