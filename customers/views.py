@@ -1120,9 +1120,7 @@ from customers.permissions import (
 class SignalBatchAPIView(APIView):
 
     authentication_classes = []
-    permission_classes = [
-        IsSignalServer
-    ]
+    permission_classes = [IsSignalServer]
 
     def post(self, request):
 
@@ -1130,13 +1128,8 @@ class SignalBatchAPIView(APIView):
         # VALIDATE REQUEST
         # ============================================
 
-        serializer = SignalBatchSerializer(
-            data=request.data
-        )
-
-        serializer.is_valid(
-            raise_exception=True
-        )
+        serializer = SignalBatchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
         batch_id = serializer.validated_data["batch_id"]
         batch_number = serializer.validated_data["batch_number"]
@@ -1160,7 +1153,6 @@ class SignalBatchAPIView(APIView):
                     continue
 
                 serial = str(serial).strip()
-
                 customer_map[serial] = item
 
             incoming_serials = set(customer_map.keys())
@@ -1197,16 +1189,13 @@ class SignalBatchAPIView(APIView):
                     )
 
             # ========================================
-            # FIND SERIALS NOT IN DJANGO
+            # FIND MISSING SERIALS
             # ========================================
 
             existing_serials = set(
                 Customer.objects.filter(
                     ont_number__in=incoming_serials
-                ).values_list(
-                    "ont_number",
-                    flat=True
-                )
+                ).values_list("ont_number", flat=True)
             )
 
             normalized_existing_serials = {
@@ -1219,26 +1208,13 @@ class SignalBatchAPIView(APIView):
                 incoming_serials - normalized_existing_serials
             )
 
-            print(
-                f"Batch ID: {batch_id}"
-            )
-
-            print(
-                f"Incoming serials: {len(incoming_serials)}"
-            )
-
-            print(
-                f"Matching customers: {len(normalized_existing_serials)}"
-            )
-
-            print(
-                f"Missing serials: {len(missing_serials)}"
-            )
+            print(f"Batch ID: {batch_id}")
+            print(f"Incoming serials: {len(incoming_serials)}")
+            print(f"Matching customers: {len(normalized_existing_serials)}")
+            print(f"Missing serials: {len(missing_serials)}")
 
             if missing_serials:
-
                 print("Serial numbers not found in Django:")
-
                 for serial in missing_serials:
                     print(f"   {serial}")
 
@@ -1251,7 +1227,6 @@ class SignalBatchAPIView(APIView):
             )
 
             update_list = []
-
             sync_time = timezone.now()
 
             # ========================================
@@ -1260,37 +1235,31 @@ class SignalBatchAPIView(APIView):
 
             for customer in customers:
 
-                serial = str(
-                    customer.ont_number
-                ).strip()
-
+                serial = str(customer.ont_number).strip()
                 data = customer_map.get(serial)
 
                 if not data:
                     continue
 
-                # ------------------------------------
                 # RX POWER
-                # ------------------------------------
-
                 signal = data.get("rx_power")
 
                 if signal is not None:
                     customer.signal = str(signal)
 
-                # ------------------------------------
-                # PORT
-                # ------------------------------------
+                # TX POWER - NEW
+                tx_power = data.get("tx_power")
 
+                if tx_power is not None:
+                    customer.tx_power = tx_power
+
+                # PORT
                 port = data.get("port")
 
                 if port is not None:
                     customer.port = str(port)
 
-                # ------------------------------------
                 # WAN MAC / ONU MAC FALLBACK
-                # ------------------------------------
-
                 wan_mac = data.get("wan_mac_address")
                 onu_mac = data.get("mac_address")
 
@@ -1305,28 +1274,19 @@ class SignalBatchAPIView(APIView):
                 if mac_value:
                     customer.mac_id = mac_value
 
-                # ------------------------------------
                 # VLAN
-                # ------------------------------------
-
                 vlan_id = data.get("vlan_id")
 
                 if vlan_id is not None and str(vlan_id).strip():
                     customer.v_lan = str(vlan_id).strip()
 
-                # ------------------------------------
                 # DISTANCE
-                # ------------------------------------
-
                 distance = data.get("distance")
 
                 if distance is not None:
                     customer.distance = distance
 
-                # ------------------------------------
                 # LAST UPDATED
-                # ------------------------------------
-
                 customer.last_updated = sync_time
 
                 update_list.append(customer)
@@ -1345,6 +1305,7 @@ class SignalBatchAPIView(APIView):
                         chunk,
                         [
                             "signal",
+                            "tx_power",
                             "port",
                             "mac_id",
                             "v_lan",
@@ -1385,14 +1346,9 @@ class SignalBatchAPIView(APIView):
 
         except Exception as e:
 
-            # ========================================
-            # FAILURE
-            # ========================================
-
             if batch:
 
                 try:
-
                     batch.status = "FAILED"
                     batch.error_message = str(e)
 
@@ -1406,9 +1362,7 @@ class SignalBatchAPIView(APIView):
                 except Exception:
                     pass
 
-            print(
-                f"Signal batch processing failed: {str(e)}"
-            )
+            print(f"Signal batch processing failed: {str(e)}")
 
             return Response({
 
@@ -1417,4 +1371,3 @@ class SignalBatchAPIView(APIView):
                 "error": str(e)
 
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-

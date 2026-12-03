@@ -29,7 +29,7 @@ class CustomerSerializer(serializers.ModelSerializer):
             'last_updated', 'lco', 'lco_ref', 'mac_id', 'plan', 'v_lan',
             'isp', 'expiry_date', 'ont_number', 'olt', 'signal',
             'kseb_post', 'port', 'distance',
-            'lco_name', 'isp_name', 'olt_name', 'username'
+            'lco_name', 'isp_name', 'olt_name', 'username','tx_power',
         ]
 
 
@@ -81,6 +81,11 @@ class SignalItemSerializer(serializers.Serializer):
         required=False,
         allow_null=True
     )
+
+    tx_power = serializers.FloatField(
+    required=False,
+    allow_null=True
+)
 
     olt_ip = serializers.CharField(
         required=False,

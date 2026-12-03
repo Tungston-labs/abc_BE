@@ -27,6 +27,7 @@ class Customer(TimeStampedModel):
     port = models.CharField(max_length=50,null=True, blank=True)
     distance = models.FloatField(help_text="Distance in meters",null=True,blank=True)
     username = models.CharField(max_length=50,null=True, blank=True)
+    tx_power = models.FloatField(help_text="TX Power in dBm",null=True,blank=True)
 
     def __str__(self):
         return str(self.full_name or self.username or f"Customer-{self.id}")
