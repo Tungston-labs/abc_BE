@@ -1115,7 +1115,22 @@ from customers.serializers import (
 from customers.permissions import (
     IsSignalServer
 )
+def has_valid_value(value):
+    """
+    Return False for None, empty strings, whitespace,
+    and string representations of null.
+    Preserve valid numeric values including 0.
+    """
+    if value is None:
+        return False
 
+    if isinstance(value, str):
+        value = value.strip()
+
+        if value.lower() in ("", "none", "null", "nan"):
+            return False
+
+    return True
 
 class SignalBatchAPIView(APIView):
 
@@ -1244,46 +1259,41 @@ class SignalBatchAPIView(APIView):
                 # RX POWER
                 signal = data.get("rx_power")
 
-                if signal is not None:
-                    customer.signal = str(signal)
+                if has_valid_value(signal):
+                    customer.signal = str(signal).strip()
 
-                # TX POWER - NEW
+                # TX POWER
                 tx_power = data.get("tx_power")
 
-                if tx_power is not None:
+                if has_valid_value(tx_power):
                     customer.tx_power = tx_power
 
                 # PORT
                 port = data.get("port")
 
-                if port is not None:
-                    customer.port = str(port)
+                if has_valid_value(port):
+                    customer.port = str(port).strip()
 
                 # WAN MAC / ONU MAC FALLBACK
                 wan_mac = data.get("wan_mac_address")
                 onu_mac = data.get("mac_address")
 
-                mac_value = ""
+                if has_valid_value(wan_mac):
+                    customer.mac_id = str(wan_mac).strip()
 
-                if wan_mac is not None:
-                    mac_value = str(wan_mac).strip()
-
-                if not mac_value and onu_mac is not None:
-                    mac_value = str(onu_mac).strip()
-
-                if mac_value:
-                    customer.mac_id = mac_value
+                elif has_valid_value(onu_mac):
+                    customer.mac_id = str(onu_mac).strip()
 
                 # VLAN
                 vlan_id = data.get("vlan_id")
 
-                if vlan_id is not None and str(vlan_id).strip():
+                if has_valid_value(vlan_id):
                     customer.v_lan = str(vlan_id).strip()
 
                 # DISTANCE
                 distance = data.get("distance")
 
-                if distance is not None:
+                if has_valid_value(distance):
                     customer.distance = distance
 
                 # LAST UPDATED
