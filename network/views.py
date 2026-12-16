@@ -509,10 +509,8 @@ from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 
-from lcos.models import LCO
-from customers.models import Customer
 from network.models import ISP
-from .models import LCOISPMapping
+from lcos.models import LCOISPMapping
 from .serializers import ISPSerializer
 
 
@@ -520,40 +518,34 @@ class LCOISPListView(generics.ListAPIView):
     serializer_class = ISPSerializer
     permission_classes = [IsAuthenticated]
     pagination_class = StandardResultsSetPagination
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['name']
 
     def get_queryset(self):
+        user = self.request.user
+
+        # Get LCO belonging to logged-in user
         try:
-            lco = self.request.user.lco_profile
+            lco = user.lco_profile
         except LCO.DoesNotExist:
             raise PermissionDenied(
                 "Logged-in user is not associated with an LCO."
             )
 
+        # Get only active ISP mappings for this LCO
         mapped_isp_ids = LCOISPMapping.objects.filter(
             lco=lco,
             is_active=True
         ).values_list('isp_id', flat=True)
 
+        # Return only mapped ISPs with customer counts
+        # restricted to the logged-in LCO
         return ISP.objects.filter(
             id__in=mapped_isp_ids
         ).annotate(
             customer_count=Count(
                 'customer',
-                filter=Q(customer__lco_id=lco.id),
+                filter=Q(customer__lco=lco),
                 distinct=True
             )
         ).order_by('-id')
-
-    def list(self, request, *args, **kwargs):
-        response = super().list(request, *args, **kwargs)
-
-        lco = request.user.lco_profile
-
-        # Actual total directly from Customer model
-        total_count = Customer.objects.filter(
-            lco_id=lco.id
-        ).count()
-
-        response.data['total_customer_count'] = total_count
-
-        return response
