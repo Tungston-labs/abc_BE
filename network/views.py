@@ -509,8 +509,8 @@ from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 
-from accounts.models import LCO
-from customer.models import Customer
+from lcos.models import LCO
+from customers.models import Customer
 from network.models import ISP
 from .models import LCOISPMapping
 from .serializers import ISPSerializer
