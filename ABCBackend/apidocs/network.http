@@ -128,6 +128,10 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiY
 ### Delete ISP
 DELETE http://localhost:8000/api/network/isp/1/
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk3MzU2NTc5LCJpYXQiOjE3OTczMzQ5NzksImp0aSI6IjkwY2IyNDZiNWFlMTQ5OWFhY2UzMDM5YmU0OWVkMDc3IiwidXNlcl9pZCI6NH0.SpCXl-QE5hdCKHy0iJdlf1qYtheyr38P6qs9W9cAyGw
+
+
+
+
 ###get lco wise isp
 GET {{baseUrl}}/network/lco/isps/
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk3NDI2NzgwLCJpYXQiOjE3OTc0MDUxODAsImp0aSI6IjAzMjRhNTE4MTQyNzQ4MDRiY2FjMDE1ZGVjNjNlN2NiIiwidXNlcl9pZCI6NH0.UYOYdIklJhiJzE3oy7vK9HqpxfwNlVrYhTy7A2jha9o

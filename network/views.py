@@ -504,26 +504,23 @@ class OltCustomerListView(APIView):
 
 
 
-from django.db.models import Count, Q
-from rest_framework import generics
+from django.db.models import Count
+from rest_framework import generics, filters
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 
-from network.models import ISP
-from lcos.models import LCOISPMapping
-from .serializers import ISPSerializer
-from lcos.models import LCO
+from lcos.models import LCO,LCOISPMapping
 from customers.models import Customer
 from network.models import ISP
-
-from .models import LCOISPMapping
 from .serializers import ISPSerializer
 
 
 class LCOISPListView(generics.ListAPIView):
+
     serializer_class = ISPSerializer
     permission_classes = [IsAuthenticated]
     pagination_class = StandardResultsSetPagination
+
     filter_backends = [filters.SearchFilter]
     search_fields = ['name']
 
@@ -536,30 +533,56 @@ class LCOISPListView(generics.ListAPIView):
             )
 
     def get_queryset(self):
+
         lco = self.get_lco()
 
+        # Get active ISPs mapped to this LCO
         mapped_isp_ids = LCOISPMapping.objects.filter(
             lco=lco,
             is_active=True
         ).values_list('isp_id', flat=True)
 
-        return ISP.objects.filter(
+        # Get ISP-wise customer counts directly from Customer model
+        customer_counts = (
+            Customer.objects
+            .filter(lco_id=lco.id, isp__isnull=False)
+            .values('isp_id')
+            .annotate(total=Count('id'))
+        )
+
+        count_map = {
+            item['isp_id']: item['total']
+            for item in customer_counts
+        }
+
+        # Return mapped ISPs with their customer counts
+        queryset = ISP.objects.filter(
             id__in=mapped_isp_ids
-        ).annotate(
-            customer_count=Count(
-                'customer',
-                filter=Q(customer__lco_id=lco.id),
-                distinct=True
-            )
         ).order_by('-id')
 
-    def get_paginated_response(self, data):
-        response = super().get_paginated_response(data)
+        self.count_map = count_map
+
+        return queryset
+
+    def list(self, request, *args, **kwargs):
+
+        response = super().list(request, *args, **kwargs)
 
         lco = self.get_lco()
 
-        response.data['total_customer_count'] = Customer.objects.filter(
+        # Calculate total customers directly from Customer model
+        total_customer_count = Customer.objects.filter(
             lco_id=lco.id
         ).count()
+
+        # Add ISP-wise counts to response
+        results = response.data.get('results', [])
+
+        for item in results:
+            item['customer_count'] = self.count_map.get(
+                item['id'], 0
+            )
+
+        response.data['total_customer_count'] = total_customer_count
 
         return response
