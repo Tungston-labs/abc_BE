@@ -501,9 +501,9 @@ class OltCustomerListView(APIView):
             "customers": serializer.data,
         })
     
+from django.db import models
 
-
-from django.db.models import Count
+from django.db.models import Count,Q
 from rest_framework import generics, filters
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
