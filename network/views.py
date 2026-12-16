@@ -512,6 +512,12 @@ from rest_framework.exceptions import PermissionDenied
 from network.models import ISP
 from lcos.models import LCOISPMapping
 from .serializers import ISPSerializer
+from lcos.models import LCO
+from customers.models import Customer
+from network.models import ISP
+
+from .models import LCOISPMapping
+from .serializers import ISPSerializer
 
 
 class LCOISPListView(generics.ListAPIView):
@@ -521,31 +527,39 @@ class LCOISPListView(generics.ListAPIView):
     filter_backends = [filters.SearchFilter]
     search_fields = ['name']
 
-    def get_queryset(self):
-        user = self.request.user
-
-        # Get LCO belonging to logged-in user
+    def get_lco(self):
         try:
-            lco = user.lco_profile
+            return self.request.user.lco_profile
         except LCO.DoesNotExist:
             raise PermissionDenied(
                 "Logged-in user is not associated with an LCO."
             )
 
-        # Get only active ISP mappings for this LCO
+    def get_queryset(self):
+        lco = self.get_lco()
+
         mapped_isp_ids = LCOISPMapping.objects.filter(
             lco=lco,
             is_active=True
         ).values_list('isp_id', flat=True)
 
-        # Return only mapped ISPs with customer counts
-        # restricted to the logged-in LCO
         return ISP.objects.filter(
             id__in=mapped_isp_ids
         ).annotate(
             customer_count=Count(
                 'customer',
-                filter=Q(customer__lco=lco),
+                filter=Q(customer__lco_id=lco.id),
                 distinct=True
             )
         ).order_by('-id')
+
+    def get_paginated_response(self, data):
+        response = super().get_paginated_response(data)
+
+        lco = self.get_lco()
+
+        response.data['total_customer_count'] = Customer.objects.filter(
+            lco_id=lco.id
+        ).count()
+
+        return response
