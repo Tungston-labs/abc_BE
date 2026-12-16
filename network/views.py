@@ -547,14 +547,15 @@ class LCOISPListView(generics.ListAPIView):
             )
         ).order_by('-id')
 
-    def get_paginated_response(self, data):
-
-        response = super().get_paginated_response(data)
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
 
         lco = self.get_lco()
 
-        response.data['total_customer_count'] = Customer.objects.filter(
+        total_customer_count = Customer.objects.filter(
             lco_id=lco.id
         ).count()
+
+        response.data['total_customer_count'] = total_customer_count
 
         return response
