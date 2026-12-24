@@ -294,13 +294,13 @@ class BulkOLTUpload(TrackCreatedUpdatedUserMixin, APIView):
 
 
 
-from rest_framework.parsers import MultiPartParser, FormParser
-
 from django.db.models import Count, Q
-from django.db.models import Count
+from django.utils import timezone
+
 from rest_framework import generics, filters
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
+
 
 class ISPCreateListView(generics.ListCreateAPIView):
     serializer_class = ISPSerializer
@@ -311,8 +311,21 @@ class ISPCreateListView(generics.ListCreateAPIView):
     parser_classes = (MultiPartParser, FormParser)
 
     def get_queryset(self):
+        today = timezone.localdate()
+
         return ISP.objects.annotate(
-            customer_count=Count('customer')
+            customer_count=Count('customer'),
+
+            active_customer_count=Count(
+                'customer',
+                filter=Q(customer__expiry_date__gte=today)
+            ),
+
+            inactive_customer_count=Count(
+                'customer',
+                filter=Q(customer__expiry_date__lt=today)
+            ),
+
         ).order_by('-id')
 
 

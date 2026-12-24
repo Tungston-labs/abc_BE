@@ -27,7 +27,10 @@ class OLTSerializer(serializers.ModelSerializer):
 
 class ISPSerializer(serializers.ModelSerializer):
     logo = serializers.FileField(required=False, allow_null=True)
+
     customer_count = serializers.IntegerField(read_only=True)
+    active_customer_count = serializers.IntegerField(read_only=True)
+    inactive_customer_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = ISP
