@@ -845,6 +845,13 @@ from lcos.models import LCO
 from network.models import OLT, ISP,Switch
 from tickets.models import Ticket
 from django.db.models import Count
+
+from datetime import timedelta
+
+from django.utils import timezone
+from django.db.models import Count, Q
+
+
 class DashboardCountsView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -862,22 +869,36 @@ class DashboardCountsView(APIView):
         )
 
         data = {
+            # Customer counts
             "total_customers": Customer.objects.count(),
 
+            "active_customers": Customer.objects.filter(
+                expiry_date__gte=today
+            ).count(),
+
+            "inactive_customers": Customer.objects.filter(
+                expiry_date__lt=today
+            ).count(),
+
+            # Customers whose plans are expiring within the next 5 days
             "expired_plan_customers": Customer.objects.filter(
                 expiry_date__range=(today, five_days_from_now)
             ).order_by('expiry_date').count(),
 
+            # Other dashboard counts
             "total_lcos": LCO.objects.count(),
             "total_olts": OLT.objects.count(),
             "total_isps": ISP.objects.count(),
             "total_switches": Switch.objects.count(),
-            "total_tickets": Ticket.objects.filter(status="open").count(),
+            "total_tickets": Ticket.objects.filter(
+                status="open"
+            ).count(),
 
             "isp_wise_customers": list(isp_wise_customers),
         }
 
         return Response(data)
+
 
 
 

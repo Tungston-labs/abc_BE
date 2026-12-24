@@ -491,14 +491,26 @@ class DashboardCountView(APIView):
             lco = LCO.objects.get(user=user)
 
         except LCO.DoesNotExist:
-
             return Response({
                 "error": "LCO not found for this user"
             }, status=400)
 
-        # Customer count
-        customer_count = Customer.objects.filter(
-            lco=lco
+        today = timezone.now().date()
+        five_days_from_now = today + timedelta(days=5)
+
+        # Customer counts
+        customers = Customer.objects.filter(lco=lco)
+
+        customer_count = customers.count()
+
+        # Active customers: expiry date is today or in the future
+        active_customer_count = customers.filter(
+            expiry_date__gte=today
+        ).count()
+
+        # Inactive customers: expiry date is before today
+        inactive_customer_count = customers.filter(
+            expiry_date__lt=today
         ).count()
 
         # Ticket count
@@ -513,17 +525,11 @@ class DashboardCountView(APIView):
             .annotate(count=models.Count('id'))
         )
 
-        # ==============================
-        # Expiring customer count
-        # ==============================
-        today = timezone.now().date()
-
-        five_days_from_now = today + timedelta(days=5)
-
-        expiring_customer_count = Customer.objects.filter(
-            lco=lco,
+        # Expiring customer count (today to next 5 days)
+        expiring_customer_count = customers.filter(
             expiry_date__range=(today, five_days_from_now)
         ).count()
+
         # OLT count
         olt_count = OLT.objects.filter(
             lco=lco
@@ -533,6 +539,10 @@ class DashboardCountView(APIView):
 
             "customer_count": customer_count,
 
+            "active_customer_count": active_customer_count,
+
+            "inactive_customer_count": inactive_customer_count,
+
             "olt_count": olt_count,
 
             "ticket_count": ticket_count,
@@ -541,6 +551,7 @@ class DashboardCountView(APIView):
 
             "expiring_customer_count": expiring_customer_count
         })
+
 
 
 from rest_framework.generics import ListAPIView
