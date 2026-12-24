@@ -836,20 +836,20 @@ class CustomerReportView(APIView):
         return response
 
 
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from django.utils import timezone
-from customers.models import Customer
-from lcos.models import LCO
-from network.models import OLT, ISP,Switch
-from tickets.models import Ticket
-from django.db.models import Count
 
 from datetime import timedelta
 
 from django.utils import timezone
 from django.db.models import Count, Q
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+
+from customers.models import Customer
+from lcos.models import LCO
+from network.models import OLT, ISP, Switch
+from tickets.models import Ticket
 
 
 class DashboardCountsView(APIView):
@@ -859,29 +859,43 @@ class DashboardCountsView(APIView):
         today = timezone.now().date()
         five_days_from_now = today + timedelta(days=5)
 
+        # ISP-wise customer counts
         isp_wise_customers = ISP.objects.annotate(
-            total_customers=Count('customer')
+            total_customers=Count('customer'),
+            active_customers=Count(
+                'customer',
+                filter=Q(customer__expiry_date__gte=today)
+            ),
+            inactive_customers=Count(
+                'customer',
+                filter=Q(customer__expiry_date__lt=today)
+            )
         ).values(
             'id',
             'name',
             'unique_id',
-            'total_customers'
+            'total_customers',
+            'active_customers',
+            'inactive_customers'
         )
 
-        data = {
-            # Customer counts
-            "total_customers": Customer.objects.count(),
+        # Global customer counts
+        customers = Customer.objects.all()
 
-            "active_customers": Customer.objects.filter(
+        data = {
+            # Overall customer counts
+            "total_customers": customers.count(),
+
+            "active_customers": customers.filter(
                 expiry_date__gte=today
             ).count(),
 
-            "inactive_customers": Customer.objects.filter(
+            "inactive_customers": customers.filter(
                 expiry_date__lt=today
             ).count(),
 
             # Customers whose plans are expiring within the next 5 days
-            "expired_plan_customers": Customer.objects.filter(
+            "expired_plan_customers": customers.filter(
                 expiry_date__range=(today, five_days_from_now)
             ).order_by('expiry_date').count(),
 
@@ -894,10 +908,12 @@ class DashboardCountsView(APIView):
                 status="open"
             ).count(),
 
+            # ISP-wise customer breakdown
             "isp_wise_customers": list(isp_wise_customers),
         }
 
         return Response(data)
+
 
 
 

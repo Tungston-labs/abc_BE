@@ -477,6 +477,21 @@ from datetime import timedelta
 
 
 
+from datetime import timedelta
+
+from django.utils import timezone
+from django.db import models
+from django.db.models import Count, Q
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+
+from customers.models import Customer
+from lcos.models import LCO
+from tickets.models import Ticket
+from network.models import OLT, ISP
+
 
 class DashboardCountView(APIView):
 
@@ -498,20 +513,53 @@ class DashboardCountView(APIView):
         today = timezone.now().date()
         five_days_from_now = today + timedelta(days=5)
 
-        # Customer counts
+        # Customer queryset for this LCO
         customers = Customer.objects.filter(lco=lco)
 
+        # Overall customer counts
         customer_count = customers.count()
 
-        # Active customers: expiry date is today or in the future
         active_customer_count = customers.filter(
             expiry_date__gte=today
         ).count()
 
-        # Inactive customers: expiry date is before today
         inactive_customer_count = customers.filter(
             expiry_date__lt=today
         ).count()
+
+        # ISP-wise customer counts for this LCO
+        isp_wise_customers = ISP.objects.filter(
+            customer__lco=lco
+        ).annotate(
+            total_customers=Count(
+                'customer',
+                filter=Q(customer__lco=lco),
+                distinct=True
+            ),
+            active_customers=Count(
+                'customer',
+                filter=Q(
+                    customer__lco=lco,
+                    customer__expiry_date__gte=today
+                ),
+                distinct=True
+            ),
+            inactive_customers=Count(
+                'customer',
+                filter=Q(
+                    customer__lco=lco,
+                    customer__expiry_date__lt=today
+                ),
+                distinct=True
+            )
+        ).values(
+            'id',
+            'name',
+            'unique_id',
+            'total_customers',
+            'active_customers',
+            'inactive_customers'
+        )
 
         # Ticket count
         ticket_count = Ticket.objects.filter(
@@ -549,7 +597,9 @@ class DashboardCountView(APIView):
 
             "ticket_status_counts": ticket_status_counts,
 
-            "expiring_customer_count": expiring_customer_count
+            "expiring_customer_count": expiring_customer_count,
+
+            "isp_wise_customers": list(isp_wise_customers)
         })
 
 
